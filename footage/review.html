@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit Review</title>
+<style>
+  :root {
+    --bg: #f5f5f3; --panel: #ffffff; --raised: #fafaf8; --text: #1b1b19; --muted: #6a6a64; --line: #e2e2dd;
+    --accent: #2459d6; --accent-soft: #e3ebff; --pin: #d9480f; --ok: #157a3a; --ok-soft: #e3f4e8; --warn-soft: #fff3db;
+    --shot-a: #d9dde6; --shot-b: #c7cdda;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121211; --panel: #1b1b1a; --raised: #222220; --text: #ebebe7; --muted: #9a9a93; --line: #2e2e2b;
+      --accent: #7aa2ff; --accent-soft: #1d2a47; --pin: #ff8a4c; --ok: #4ade80; --ok-soft: #15301f; --warn-soft: #3a2d12;
+      --shot-a: #2c313b; --shot-b: #363c48;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg);
+         color: var(--text); display: flex; flex-direction: column; }
+  button, select, textarea { font: inherit; color: inherit; }
+  header { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: var(--panel);
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; }
+  header select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  .status { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); }
+  .status.ready { background: var(--warn-soft); } .status.approved { background: var(--ok-soft); color: var(--ok); }
+  .spacer { flex: 1; }
+  .btn { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.small { padding: 2px 8px; font-size: 12.5px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  a { color: var(--accent); }
+
+  main { flex: 1; display: grid; grid-template-columns: 1fr minmax(340px, 30%); min-height: 0; }
+  #left { overflow-y: auto; padding: 14px 18px 40px; }
+  #right { overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } #right { border-left: 0; border-top: 1px solid var(--line); } }
+
+  .player { background: #000; border-radius: 10px; overflow: hidden; }
+  video { display: block; width: 100%; max-height: 64vh; background: #000; }
+  #shotbar { position: relative; height: 34px; margin: 10px 0 2px; display: flex; border-radius: 6px; overflow: visible; cursor: pointer; }
+  #shotbar .seg { position: relative; height: 100%; border-right: 1px solid var(--bg); font-size: 10.5px; color: var(--muted);
+                  display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #shotbar .seg:nth-child(odd) { background: var(--shot-a); } #shotbar .seg:nth-child(even) { background: var(--shot-b); }
+  #shotbar .seg.now { background: var(--accent); color: #fff; }
+  #shotbar .seg.day::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--text); opacity: .5; }
+  #pins { position: relative; height: 14px; }
+  #pins .pin { position: absolute; top: 0; width: 10px; height: 12px; margin-left: -5px; background: var(--pin);
+               clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); cursor: pointer; }
+  #playhead { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); pointer-events: none; }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  kbd { font: 11px ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--panel); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 12px; }
+  .card h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 6px; }
+  .now-shot { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+  .now-shot img { width: 150px; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; background: #000; }
+  .why { font-size: 15px; font-weight: 600; }
+  .meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .meta code { font-size: 12px; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+  .banner { margin: 10px 12px 0; padding: 10px 12px; border-radius: 8px; background: var(--warn-soft); font-size: 13px; }
+  .banner.approved { background: var(--ok-soft); }
+  .banner code { font-size: 12.5px; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); padding: 0 12px; margin-top: 10px; }
+  .tabs button { border: 0; background: none; padding: 8px 10px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  #composer { margin: 12px; padding: 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+  #composer textarea { width: 100%; min-height: 80px; resize: vertical; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  #composer .where { font-size: 13px; margin-bottom: 6px; }
+  .scope { display: flex; gap: 12px; font-size: 13px; margin: 6px 0; }
+  #list { padding: 6px 12px 30px; }
+  .comment { border-bottom: 1px solid var(--line); padding: 10px 2px; }
+  .comment .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .time { font-variant-numeric: tabular-nums; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; }
+  .comment .ctx { color: var(--muted); font-size: 12px; }
+  .comment .text { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .comment .resolution { margin-top: 6px; font-size: 12.5px; color: var(--ok); }
+  .comment .acts { margin-left: auto; display: flex; gap: 4px; }
+  .comment.active { background: var(--accent-soft); }
+  .shotrow { display: grid; grid-template-columns: 34px 92px 1fr; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: center; }
+  .shotrow:hover { background: var(--raised); }
+  .shotrow.now { background: var(--accent-soft); }
+  .shotrow img { width: 92px; aspect-ratio: 16/9; object-fit: cover; border-radius: 4px; background: #000; }
+  .shotrow .n { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+  .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--pin); color: #fff; margin-left: 4px; }
+  .empty { color: var(--muted); padding: 16px 4px; }
+  #changes { white-space: pre-wrap; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="heading">Edit review</h1>
+  <select id="rev" aria-label="Revision"></select>
+  <span id="status" class="status"></span>
+  <span class="spacer"></span>
+  <button id="ready" class="btn primary" title="You're done commenting: Claude Code revises the edit from your comments">Ready for revision</button>
+  <button id="approve" class="btn" title="No more changes: Claude Code renders the final 4K video">Approve</button>
+  <a href="/" title="Search all the footage">Library</a>
+</header>
+<main>
+  <section id="left">
+    <div class="player"><video id="video" controls playsinline preload="auto"></video></div>
+    <div id="pins"></div>
+    <div id="shotbar" title="Each block is one shot. Click to jump to it."><div id="playhead"></div></div>
+    <p class="hint"><kbd>C</kbd> comment here · <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 2 s · <kbd>[</kbd><kbd>]</kbd> previous/next shot</p>
+    <div class="card" id="nowcard"></div>
+    <div class="card" id="changescard" hidden><h3>What changed in this revision</h3><div id="changes"></div></div>
+  </section>
+  <aside id="right">
+    <div id="banner"></div>
+    <div id="composer" hidden>
+      <div class="where" id="where"></div>
+      <div class="scope">
+        <label><input type="radio" name="scope" value="moment" checked> This moment</label>
+        <label><input type="radio" name="scope" value="shot"> The whole shot</label>
+      </div>
+      <textarea id="text" placeholder="What should change? e.g. &quot;cut this 1 s earlier&quot;, &quot;use a shot where she's smiling&quot;, &quot;music too loud here&quot;"></textarea>
+      <div class="row-actions">
+        <button class="btn primary" id="save">Save comment</button>
+        <button class="btn" id="cancel">Cancel</button>
+        <span class="hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves · <kbd>Esc</kbd> cancels</span>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="comments" aria-selected="true">Comments</button>
+      <button role="tab" data-tab="shots" aria-selected="false">Shots</button>
+    </div>
+    <div id="list"></div>
+  </aside>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) node.append(c instanceof Node ? c : String(c));
+  return node;
+}
+function clock(s) { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(1).padStart(4, "0")}`; }
+async function api(path, body) {
+  const options = body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Footage": "1" }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, options);
+  if (!r.ok) throw new Error((await r.text()).replace(/<[^>]+>/g, " ").trim().slice(0, 300));
+  return r.json();
+}
+
+const video = $("#video");
+const state = { edit: null, rev: null, data: null, tab: "comments", composing: null, activeComment: null };
+
+function shotAt(t) {
+  let current = state.data.timeline[0];
+  for (const s of state.data.timeline) if (s.at <= t + 1e-6) current = s;
+  return current;
+}
+const commentsFor = n => state.data.comments.filter(c => c.shot === n);
+
+// ---------- loading ----------
+async function start() {
+  const params = new URLSearchParams(location.search);
+  let edit = params.get("edit"), rev = params.get("rev");
+  if (!edit) {
+    const edits = await api("/api/edits");
+    const withRevisions = edits.filter(e => e.revisions.length);
+    if (!withRevisions.length) { document.body.replaceChildren(el("p", { class: "empty" }, "No edits have been rendered yet.")); return; }
+    edit = withRevisions[0].name;
+  }
+  await open(edit, rev ? Number(rev) : null);
+}
+async function open(edit, rev, keepTime) {
+  const data = await api(`/api/review?edit=${encodeURIComponent(edit)}${rev ? "&rev=" + rev : ""}`);
+  const sameVideo = state.data && state.data.video_url === data.video_url;
+  Object.assign(state, { edit, rev: data.number, data });
+  history.replaceState(null, "", `/review?edit=${encodeURIComponent(edit)}&rev=${data.number}`);
+  document.title = `Review ${edit} ${String(data.number).padStart(3, "0")}`;
+  if (!sameVideo) { video.src = data.video_url; if (keepTime) video.currentTime = keepTime; }
+  render();
+}
+async function reload() { await open(state.edit, state.rev, video.currentTime); }
+
+// ---------- rendering ----------
+function render() {
+  const d = state.data;
+  $("#heading").textContent = `Review: ${d.edit}`;
+  $("#rev").replaceChildren(...d.revisions.map(r => el("option", { value: r.number, selected: r.number === d.number },
+    `Revision ${String(r.number).padStart(3, "0")} (${r.status})`)));
+  const status = $("#status");
+  status.textContent = d.status;
+  status.className = "status" + (d.status === "ready for revision" ? " ready" : d.status === "approved" ? " approved" : "");
+  const editable = d.status === "in review" || d.status === "ready for revision";
+  $("#ready").disabled = d.status !== "in review" || !d.comments.length;
+  $("#approve").disabled = d.status !== "in review";
+  renderBanner();
+  renderShotbar();
+  renderPins();
+  renderNow(true);
+  $("#changescard").hidden = !d.changes;
+  $("#changes").textContent = d.changes || "";
+  renderList();
+  if (!editable) closeComposer();
+}
+function renderBanner() {
+  const d = state.data, b = $("#banner");
+  b.replaceChildren();
+  const ask = el("code", {}, `revise ${d.edit}`);
+  if (d.status === "ready for revision")
+    b.append(el("div", { class: "banner" }, "Ready for revision. Tell Claude Code: ", ask, " (or just \"my comments are ready\"). ",
+      el("button", { class: "btn small", onclick: () => setStatus("in review") }, "Back to reviewing")));
+  else if (d.status === "approved")
+    b.append(el("div", { class: "banner approved" }, "Approved. Tell Claude Code to render the final 4K video. ",
+      el("button", { class: "btn small", onclick: () => setStatus("in review") }, "Undo")));
+  else if (d.status === "revised") {
+    const next = d.revised_in || d.revisions[d.revisions.length - 1].number;
+    b.append(el("div", { class: "banner" }, `Revised in ${String(next).padStart(3, "0")}. These comments are kept for the record. `,
+      el("button", { class: "btn small", onclick: () => open(state.edit, next) }, "Open the new revision")));
+  }
+}
+function renderShotbar() {
+  const bar = $("#shotbar"), d = state.data;
+  bar.replaceChildren(el("div", { id: "playhead" }));
+  for (const s of d.timeline) {
+    const n = commentsFor(s.n).length;
+    bar.append(el("div", { class: "seg" + (s.title && s.title.length ? " day" : ""), "data-n": s.n,
+      style: `width:${(s.length / d.duration) * 100}%`, title: `Shot ${s.n}: ${s.why}${n ? ` (${n} comment${n > 1 ? "s" : ""})` : ""}`,
+      onclick: e => { e.stopPropagation(); seek(s.at + 0.05); } }, s.length / d.duration > 0.018 ? String(s.n) : ""));
+  }
+}
+function renderPins() {
+  const pins = $("#pins"), d = state.data;
+  pins.replaceChildren(...d.comments.map(c => el("div", { class: "pin", style: `left:${(c.time / d.duration) * 100}%`,
+    title: `${clock(c.time)}: ${c.text}`, onclick: () => { seek(c.time); highlightComment(c.id); } })));
+}
+let lastNow = null;
+function renderNow(force) {
+  const s = shotAt(video.currentTime || 0);
+  if (!force && s.n === lastNow) return;
+  lastNow = s.n;
+  document.querySelectorAll("#shotbar .seg.now, .shotrow.now").forEach(n => n.classList.remove("now"));
+  document.querySelector(`#shotbar .seg[data-n="${s.n}"]`)?.classList.add("now");
+  document.querySelector(`.shotrow[data-n="${s.n}"]`)?.classList.add("now");
+  const n = commentsFor(s.n).length;
+  $("#nowcard").replaceChildren(el("h3", {}, `Now playing: shot ${s.n} of ${state.data.timeline.length}`),
+    el("div", { class: "now-shot" }, s.thumb_url ? el("img", { src: s.thumb_url, alt: "" }) : el("div"),
+      el("div", {},
+        el("div", { class: "why" }, s.why || s.clip),
+        el("div", { class: "meta" }, `${clock(s.at)} to ${clock(s.at + s.length)} in the video · ${s.sound === "voice" ? "their voices up, music dips" : "music, with a little of the real sound"}`),
+        el("div", { class: "meta" }, "From ", el("code", {}, s.clip), ` at ${s.in.toFixed(1)} to ${s.out.toFixed(1)} s`),
+        el("div", { class: "row-actions" },
+          el("button", { class: "btn small", onclick: () => compose("moment") }, "Comment on this moment"),
+          el("button", { class: "btn small", onclick: () => compose("shot", s) }, `Comment on the whole shot${n ? ` (${n})` : ""}`),
+          el("a", { class: "btn small", href: `/#q=&clip=${encodeURIComponent(s.clip)}`, target: "_blank", title: "See the whole original clip" }, "Open clip ↗")))));
+}
+function renderList() {
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
+  const list = $("#list"), d = state.data;
+  list.replaceChildren();
+  const editable = d.status === "in review" || d.status === "ready for revision";
+  if (state.tab === "comments") {
+    if (!d.comments.length) list.append(el("p", { class: "empty" }, "No comments yet. Play the video and press C wherever you want a change."));
+    for (const c of d.comments) {
+      const item = el("div", { class: "comment" + (c.id === state.activeComment ? " active" : ""), "data-id": c.id },
+        el("div", { class: "top" },
+          el("button", { class: "time", onclick: () => seek(c.time), title: "Jump here" }, c.scope === "shot" ? `Shot ${c.shot}` : clock(c.time)),
+          el("span", { class: "ctx" }, c.scope === "shot" ? c.shot_why : `shot ${c.shot}: ${c.shot_why}`),
+          editable ? el("span", { class: "acts" },
+            el("button", { class: "btn small", onclick: () => editComment(c) }, "Edit"),
+            el("button", { class: "btn small", onclick: () => deleteComment(c) }, "Delete")) : null),
+        el("div", { class: "text" }, c.text),
+        c.resolution ? el("div", { class: "resolution" }, "✓ Claude: " + c.resolution) : null);
+      list.append(item);
+    }
+  } else {
+    for (const s of d.timeline) {
+      const n = commentsFor(s.n).length;
+      list.append(el("div", { class: "shotrow", "data-n": s.n, onclick: () => seek(s.at + 0.05) },
+        el("span", { class: "n" }, s.n),
+        s.thumb_url ? el("img", { src: s.thumb_url, alt: "", loading: "lazy" }) : el("span"),
+        el("div", {}, el("div", {}, s.why || s.clip, n ? el("span", { class: "badge" }, n) : null),
+          el("div", { class: "meta" }, `${clock(s.at)} · ${s.length.toFixed(1)} s${s.title && s.title.length ? " · " + s.title.join(", ") : ""}`))));
+    }
+  }
+  renderNow(true);
+}
+
+// ---------- comments ----------
+function compose(scope, shot, existing) {
+  if (!["in review", "ready for revision"].includes(state.data.status)) return;
+  video.pause();
+  const t = shot ? shot.at : (existing ? existing.time : video.currentTime);
+  const s = shot || shotAt(t);
+  state.composing = { time: t, shot: s, id: existing ? existing.id : null };
+  document.querySelector(`input[name="scope"][value="${existing ? existing.scope : scope}"]`).checked = true;
+  document.querySelectorAll('input[name="scope"]').forEach(r => r.disabled = !!existing);
+  $("#where").replaceChildren(existing ? "Editing comment at " : "New comment at ", el("b", {}, clock(t)), ` · shot ${s.n}: ${s.why}`);
+  $("#text").value = existing ? existing.text : "";
+  $("#composer").hidden = false;
+  $("#text").focus();
+}
+function closeComposer() { state.composing = null; $("#composer").hidden = true; }
+async function saveComment() {
+  const text = $("#text").value.trim();
+  if (!text || !state.composing) return;
+  const scope = document.querySelector('input[name="scope"]:checked').value;
+  const body = state.composing.id
+    ? { edit: state.edit, rev: state.rev, action: "edit", id: state.composing.id, text }
+    : { edit: state.edit, rev: state.rev, action: "add", time: state.composing.time, text, scope };
+  try { await api("/api/review", body); } catch (e) { alert("Couldn't save: " + e.message); return; }
+  closeComposer();
+  state.tab = "comments";
+  await reload();
+}
+function editComment(c) { compose(c.scope, null, c); }
+async function deleteComment(c) {
+  if (!confirm(`Delete this comment?\n\n${c.text}`)) return;
+  await api("/api/review", { edit: state.edit, rev: state.rev, action: "delete", id: c.id });
+  await reload();
+}
+async function setStatus(status) {
+  await api("/api/review", { edit: state.edit, rev: state.rev, action: "status", status });
+  await reload();
+}
+function highlightComment(id) {
+  state.activeComment = id; state.tab = "comments"; renderList();
+  document.querySelector(`.comment[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+// ---------- player ----------
+function seek(t) { video.currentTime = Math.max(0, Math.min(t, (video.duration || state.data.duration) - 0.05)); }
+video.addEventListener("timeupdate", () => {
+  if (!state.data) return;
+  $("#playhead").style.left = `${(video.currentTime / state.data.duration) * 100}%`;
+  renderNow(false);
+});
+$("#shotbar").addEventListener("click", e => {
+  const r = $("#shotbar").getBoundingClientRect();
+  seek(((e.clientX - r.left) / r.width) * state.data.duration);
+});
+document.addEventListener("keydown", e => {
+  const typing = ["TEXTAREA", "INPUT", "SELECT"].includes(document.activeElement.tagName);
+  if (e.key === "Escape" && state.composing) { closeComposer(); return; }
+  if (typing) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && state.composing) { e.preventDefault(); saveComment(); }
+    return;
+  }
+  const s = state.data && shotAt(video.currentTime);
+  if (e.key === "c" || e.key === "C") { e.preventDefault(); compose("moment"); }
+  else if (e.key === " " && document.activeElement !== video) { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (e.key === "ArrowLeft" && document.activeElement !== video) seek(video.currentTime - 2);
+  else if (e.key === "ArrowRight" && document.activeElement !== video) seek(video.currentTime + 2);
+  else if (e.key === "[" && s) { const prev = state.data.timeline[Math.max(0, s.n - 2)]; seek(video.currentTime - s.at > 1 ? s.at + 0.05 : prev.at + 0.05); }
+  else if (e.key === "]" && s) { const next = state.data.timeline[Math.min(state.data.timeline.length - 1, s.n)]; seek(next.at + 0.05); }
+});
+$("#save").addEventListener("click", saveComment);
+$("#cancel").addEventListener("click", closeComposer);
+$("#ready").addEventListener("click", () => setStatus("ready for revision"));
+$("#approve").addEventListener("click", () => setStatus("approved"));
+$("#rev").addEventListener("change", e => open(state.edit, Number(e.target.value)));
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => { state.tab = b.dataset.tab; renderList(); }));
+start().catch(e => document.body.replaceChildren(el("p", { class: "empty" }, "Couldn't load the review: " + e.message)));
+</script>
+</body>
+</html>

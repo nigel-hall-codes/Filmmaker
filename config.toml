@@ -1,0 +1,51 @@
+# Settings for the footage pipeline.
+
+[camera]
+# Volume label the Osmo Nano mounts with over USB. Used to find its drive letter.
+label = "OsmoNano"
+
+[library]
+# Where footage is filed. Change this when the library moves to an external drive.
+root = 'C:\Footage'
+# Ingest refuses to copy if it would leave the library's drive more than this full.
+max_disk_used = 0.80
+# Anything dated before this, or in the future, has a bad camera clock and goes to Undated.
+earliest_valid_date = 2026-01-01
+
+[backup]
+# rclone remote and folder the library is copied to (set up with `rclone config`).
+remote = "gdrive:Footage"
+
+[describe]
+# Claude models: Haiku for the bulk pass, Sonnet for richer descriptions (describe --rich).
+model = "claude-haiku-5-5"
+effort = "low"
+rich_model = "claude-sonnet-5-5"
+rich_effort = "medium"
+# One frame every frame_interval seconds, spread out further for clips longer than
+# max_frames x frame_interval. Frames are scaled to fit frame_size pixels: smaller is cheaper.
+frame_interval = 4.0
+max_frames = 30
+frame_size = 768
+# Local speech-to-text (faster-whisper), on the GPU. Falls back to "small" on the CPU.
+whisper_model = "large-v3-turbo"
+# Claude requests in flight at once.
+parallel = 4
+# A vision model run by Ollama on this PC (describe --local), for comparing against Claude.
+# Its results are stored alongside Claude's. The catalog uses Claude's description when a clip has
+# one, and the local model's otherwise.
+# Ollama spends about 1,040 tokens on each frame whatever its size (measured 2026-11-13), so the
+# local model gets at most local_max_frames of a clip's frames, evenly spread. local_context is its
+# context window in tokens: 16 frames + prompt + a reply of up to 8k need about 27k.
+local_model = "qwen3-vl:8b-instruct"
+ollama_url = "http://127.0.0.1:11434"
+local_context = 28672
+local_max_frames = 16
+
+[events]
+# Optional names for shoot days. A name is used when that day's folder is first
+# created, e.g. "2026\2026-07-04 Beach trip". After that, rename folders in
+# Explorer if you like: ingest keeps using whichever folder starts with the date.
+# Name folders before the first Google Drive backup, though, or the backup will
+# upload the renamed folder again as a new copy.
+# 2026-07-04 = "Beach trip"

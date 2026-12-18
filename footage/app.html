@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footage</title>
+<style>
+  :root {
+    --bg: #f5f5f3; --panel: #ffffff; --raised: #fafaf8; --text: #1b1b19; --muted: #6a6a64; --line: #e2e2dd;
+    --accent: #2459d6; --accent-soft: #e3ebff; --hl: #a35a00; --hl-soft: #fdf0d8; --speech: #7c3aed;
+    --mark: #ffe58a; --mark-text: #1b1b19;
+    --good: #157a3a; --ok: #555b66; --poor: #a35a00; --unusable: #b42318;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121211; --panel: #1b1b1a; --raised: #222220; --text: #ebebe7; --muted: #9a9a93; --line: #2e2e2b;
+      --accent: #7aa2ff; --accent-soft: #1d2a47; --hl: #f2a440; --hl-soft: #3a2a12; --speech: #b794ff;
+      --mark: #6b5600; --mark-text: #fff6cc;
+      --good: #4ade80; --ok: #a1a7b3; --poor: #f2a440; --unusable: #ff7b72;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg);
+         color: var(--text); display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; }
+  mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; padding: 0 1px; }
+
+  header { display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: var(--panel);
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 6px 0 0; letter-spacing: .02em; }
+  #q { flex: 1 1 260px; min-width: 0; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line);
+       border-radius: 8px; background: var(--bg); color: var(--text); }
+  #q:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  header select { padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  #count { color: var(--muted); font-size: 13px; min-width: 90px; }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(330px, 36%) 1fr; min-height: 0; }
+  #results { overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+  #viewer { overflow-y: auto; padding: 16px 20px 48px; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 42vh 1fr; }
+    #results { border-right: 0; border-bottom: 1px solid var(--line); }
+    #viewer { padding: 12px 16px 40px; }
+  }
+
+  .dayhead { position: sticky; top: 0; z-index: 1; padding: 6px 12px; font-size: 12px; font-weight: 600;
+             color: var(--muted); background: var(--raised); border-bottom: 1px solid var(--line); }
+  .hit { display: grid; grid-template-columns: 140px 1fr; gap: 10px; padding: 10px 12px;
+         border-bottom: 1px solid var(--line); cursor: pointer; }
+  .hit:hover { background: var(--raised); }
+  .hit.active { background: var(--accent-soft); }
+  .hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .thumb { position: relative; width: 140px; aspect-ratio: 16 / 9; background: #000; border-radius: 6px; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .badge { position: absolute; bottom: 4px; right: 4px; background: rgba(0,0,0,.72); color: #fff; font-size: 11px;
+           padding: 1px 5px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+  .badge.at { left: 4px; right: auto; background: #2459d6; }
+  .hitbody { min-width: 0; }
+  .title { font-weight: 600; line-height: 1.3; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .snippet { font-size: 12.5px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+  .momentbtn { display: block; width: 100%; text-align: left; margin-top: 4px; padding: 3px 6px; border: 1px solid var(--line);
+               border-radius: 6px; background: var(--bg); font-size: 12.5px; cursor: pointer; overflow-wrap: anywhere; }
+  .momentbtn:hover { border-color: var(--accent); }
+  .momentbtn b { font-variant-numeric: tabular-nums; color: var(--accent); }
+  .more { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .empty { padding: 24px 16px; color: var(--muted); }
+
+  .q { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 10px; border: 1px solid currentColor; }
+  .q.good { color: var(--good); } .q.ok { color: var(--ok); } .q.poor { color: var(--poor); } .q.unusable { color: var(--unusable); }
+  .kind { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .kind.scene { color: var(--muted); } .kind.speech { color: var(--speech); } .kind.highlight { color: var(--hl); }
+
+  #placeholder { color: var(--muted); padding: 40px 8px; text-align: center; }
+  .player { background: #000; border-radius: 10px; overflow: hidden; }
+  video { display: block; width: 100%; max-height: 62vh; background: #000; }
+  #timeline { position: relative; height: 18px; margin: 8px 0 4px; background: var(--raised); border: 1px solid var(--line);
+              border-radius: 5px; cursor: pointer; }
+  #timeline .seg { position: absolute; top: 2px; bottom: 2px; min-width: 4px; border-radius: 3px; }
+  #timeline .seg.highlight { background: var(--hl); opacity: .55; }
+  #timeline .seg.match { background: var(--accent); top: 5px; bottom: 5px; }
+  #timeline .head { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); pointer-events: none; }
+  .legend { font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  #filmstrip { display: flex; gap: 4px; overflow-x: auto; padding: 8px 0 4px; }
+  #filmstrip button { flex: 0 0 auto; position: relative; padding: 0; border: 2px solid transparent; border-radius: 5px;
+                      background: none; cursor: pointer; }
+  #filmstrip button.now { border-color: var(--accent); }
+  #filmstrip img { display: block; height: 54px; border-radius: 3px; }
+  #filmstrip span { position: absolute; bottom: 2px; left: 2px; font-size: 10px; background: rgba(0,0,0,.7); color: #fff; padding: 0 3px; border-radius: 3px; }
+  .bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .seg-btn { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); cursor: pointer; font-size: 12.5px; }
+  .seg-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .note { font-size: 12.5px; color: var(--muted); }
+
+  h2 { font-size: 20px; margin: 14px 0 2px; line-height: 1.25; }
+  .sub { color: var(--muted); margin-bottom: 10px; }
+  section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-top: 14px; }
+  section.card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+  .lead { font-size: 15px; margin: 0 0 8px; }
+  dl.grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 0; }
+  dl.grid dt { color: var(--muted); }
+  dl.grid dd { margin: 0; overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); cursor: pointer; }
+  .tag:hover { border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 52px 78px 1fr; gap: 8px; padding: 5px 6px; border-radius: 6px; cursor: pointer; align-items: baseline; }
+  .row:hover { background: var(--raised); }
+  .row.now { background: var(--accent-soft); }
+  .row.match { box-shadow: inset 3px 0 0 var(--accent); }
+  .row time { font-variant-numeric: tabular-nums; color: var(--accent); }
+  .score { color: var(--hl); font-size: 12px; margin-left: 6px; white-space: nowrap; }
+  .path { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .linkbtn { border: 1px solid var(--line); background: var(--raised); border-radius: 6px; padding: 1px 8px; font-size: 12px; cursor: pointer; margin-left: 6px; }
+  details pre { max-height: 420px; overflow: auto; background: var(--raised); border: 1px solid var(--line); border-radius: 8px;
+                padding: 10px; font-size: 12px; }
+  details summary { cursor: pointer; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Footage</h1>
+  <input id="q" type="search" placeholder="Search: shark, rainbow, &quot;top of the world&quot;, ferry OR boat…" autocomplete="off" autofocus>
+  <select id="day" aria-label="Day"><option value="">All days</option></select>
+  <select id="quality" aria-label="Quality">
+    <option value="">Any quality</option><option value="good">Good only</option>
+    <option value="ok">OK or better</option><option value="poor">Poor or better</option>
+  </select>
+  <span id="count"></span>
+</header>
+<main>
+  <nav id="results" aria-label="Results"></nav>
+  <section id="viewer">
+    <div id="placeholder">Search, or pick a clip on the left. Clips found by a search start playing where the match is.</div>
+    <div id="clipview" hidden>
+      <div class="player"><video id="video" controls playsinline preload="metadata"></video></div>
+      <div id="timeline" title="Click to jump"></div>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Search matches</span>
+        <span><i style="background:var(--hl);opacity:.55"></i>Highlights</span>
+        <span class="bar" style="margin:0 0 0 auto">Play
+          <button class="seg-btn" data-source="preview" aria-pressed="true">Preview (720p)</button>
+          <button class="seg-btn" data-source="original" aria-pressed="false">Original (4K)</button>
+        </span></div>
+      <div id="srcnote" class="note"></div>
+      <div id="filmstrip"></div>
+      <h2 id="title"></h2>
+      <div id="sub" class="sub"></div>
+      <div id="cards"></div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = (sel, root = document) => root.querySelector(sel);
+const OPEN = "\u0002", CLOSE = "\u0003";
+const KIND = { scene: "Scene", speech: "Speech", highlight: "Highlight" };
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    node.append(c instanceof Node ? c : String(c));
+  }
+  return node;
+}
+// Text with OPEN/CLOSE markers from the server's search snippets -> text and <mark> nodes (never HTML).
+function marked(text) {
+  const frag = document.createDocumentFragment();
+  let inside = false;
+  for (const part of String(text || "").split(/([\u0002\u0003])/)) {
+    if (part === OPEN) { inside = true; continue; }
+    if (part === CLOSE) { inside = false; continue; }
+    if (part) frag.append(inside ? el("mark", {}, part) : document.createTextNode(part));
+  }
+  return frag;
+}
+const plain = text => String(text || "").replaceAll(OPEN, "").replaceAll(CLOSE, "");
+function clock(s) { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+function when(shotAt) {
+  if (!shotAt) return "Undated (camera clock wasn't set)";
+  return new Date(shotAt).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+const qualityChip = q => q ? el("span", { class: `q ${q}` }, q) : "";
+async function api(path, options) {
+  const r = await fetch(path, options);
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json();
+}
+
+const state = { q: "", day: "", quality: "", hits: [], clip: null, details: null, matches: [], source: "preview", filter: "all" };
+const video = $("#video");
+
+// ---------- search & results ----------
+let timer = null, seq = 0;
+function scheduleSearch() { clearTimeout(timer); timer = setTimeout(runSearch, 220); }
+async function runSearch() {
+  const mine = ++seq;
+  const params = new URLSearchParams({ q: state.q, day: state.day, quality: state.quality });
+  let data;
+  try { data = await api("/api/search?" + params); }
+  catch (e) { $("#results").replaceChildren(el("p", { class: "empty" }, "Search failed: " + e.message)); return; }
+  if (mine !== seq) return;  // a newer search has started since
+  state.hits = data.hits;
+  renderResults(data);
+  saveHash();
+}
+function renderResults(data) {
+  const list = $("#results");
+  list.replaceChildren();
+  const n = data.hits.length;
+  $("#count").textContent = state.q ? `${n}${data.limit && n >= data.limit ? "+" : ""} match${n === 1 ? "" : "es"}` : `${n} clips`;
+  if (!n) {
+    list.append(el("p", { class: "empty" }, state.q ? `Nothing matches "${state.q}". Try fewer or different words.` : "No clips."));
+    return;
+  }
+  let lastDay;
+  for (const hit of data.hits) {
+    if (!state.q && hit.day !== lastDay) { list.append(el("div", { class: "dayhead" }, hit.day || "Undated")); lastDay = hit.day; }
+    list.append(hitCard(hit));
+  }
+}
+function hitCard(hit) {
+  const card = el("div", { class: "hit" + (hit.clip === state.clip ? " active" : ""), tabindex: 0, "data-clip": hit.clip });
+  const thumb = el("div", { class: "thumb" },
+    hit.thumb_url ? el("img", { src: hit.thumb_url, alt: "", loading: "lazy" }) : null,
+    el("span", { class: "badge" }, clock(hit.duration)));
+  if (state.q && hit.moments.length) thumb.append(el("span", { class: "badge at", title: "Starts playing here" }, "▶ " + clock(hit.seek)));
+  const body = el("div", { class: "hitbody" },
+    el("div", { class: "title" }, hit.title || hit.clip),
+    el("div", { class: "meta" }, when(hit.shot_at), " · ", qualityChip(hit.quality)));
+  if (hit.snippet) body.append(el("div", { class: "snippet" }, marked(hit.snippet)));
+  for (const m of hit.moments.slice(0, 3)) {
+    body.append(el("button", { class: "momentbtn", title: "Play from here",
+      onclick: e => { e.stopPropagation(); openClip(hit, m.start); } },
+      el("b", {}, clock(m.start)), " ", el("span", { class: `kind ${m.kind}` }, KIND[m.kind]), " ", marked(m.text)));
+  }
+  if (hit.moments.length > 3) body.append(el("div", { class: "more" }, `+ ${hit.moments.length - 3} more matching moments`));
+  card.append(thumb, body);
+  const open = () => openClip(hit, hit.seek);
+  card.addEventListener("click", open);
+  card.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+  return card;
+}
+
+// ---------- player ----------
+async function openClip(hit, t) {
+  state.clip = hit.clip;
+  state.matches = hit.moments || [];
+  document.querySelectorAll(".hit.active").forEach(n => n.classList.remove("active"));
+  document.querySelector(`.hit[data-clip="${CSS.escape(hit.clip)}"]`)?.classList.add("active");
+  let details;
+  try { details = await api("/api/clip?id=" + encodeURIComponent(hit.clip)); }
+  catch (e) { $("#placeholder").textContent = "Couldn't load that clip: " + e.message; return; }
+  if (state.clip !== hit.clip) return;  // another clip was picked meanwhile
+  state.details = details;
+  if (!details.urls.original && state.source === "original") state.source = "preview";
+  renderViewer(details);
+  load(t || 0);
+  saveHash();
+}
+function currentSrc() {
+  const u = state.details.urls;
+  return (state.source === "original" && u.original) || u.preview || u.original;
+}
+function load(t) {
+  const src = currentSrc();
+  $("#srcnote").textContent = "";
+  if (video.dataset.src !== src) {
+    video.dataset.src = src;
+    video.src = src;
+    video.addEventListener("loadedmetadata", () => seek(t), { once: true });
+  } else {
+    seek(t);
+  }
+}
+function seek(t) {
+  video.currentTime = Math.min(t, Math.max(0, (video.duration || t) - 0.25));
+  video.play().catch(() => {});  // autoplay can be refused until the page has been clicked
+}
+video.addEventListener("error", () => {
+  if (state.source === "original") {
+    $("#srcnote").textContent = "This browser can't play the 4K original (HEVC/H.265). Playing the preview instead.";
+    const t = video.currentTime;
+    setSource("preview", t);
+  }
+});
+function setSource(source, t = video.currentTime) {
+  state.source = source;
+  document.querySelectorAll("[data-source]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.source === source)));
+  if (state.details) load(t);
+}
+document.querySelectorAll("[data-source]").forEach(b => b.addEventListener("click", () => setSource(b.dataset.source)));
+
+// ---------- clip view ----------
+const isMatch = m => state.matches.some(x => x.kind === m.kind && x.start === m.start && x.end === m.end);
+
+function renderViewer(d) {
+  $("#placeholder").hidden = true;
+  $("#clipview").hidden = false;
+  document.querySelector('[data-source="original"]').disabled = !d.urls.original;
+  document.querySelectorAll("[data-source]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.source === state.source)));
+  $("#title").textContent = d.title || d.clip;
+  $("#sub").replaceChildren(when(d.shot_at), " · ", clock(d.duration), " · ", qualityChip(d.quality),
+    d.folder ? ` · ${d.folder}` : "");
+  renderTimeline(d);
+  renderFilmstrip(d);
+  const s = d.sidecar || {};
+  const desc = (s.descriptions || {})[d.model] || {};
+  $("#cards").replaceChildren(aboutCard(d, desc), momentsCard(d), highlightsCard(d), techCard(d, s), aiCard(d, s), rawCard(s));
+  $("#viewer").scrollTop = 0;
+}
+function renderTimeline(d) {
+  const bar = $("#timeline");
+  bar.replaceChildren();
+  const dur = d.duration || 1;
+  const add = (m, cls, label) => {
+    const left = Math.min(100, (m.start / dur) * 100);
+    const width = Math.max(0, Math.min(100 - left, ((m.end - m.start) / dur) * 100));
+    bar.append(el("div", { class: `seg ${cls}`, style: `left:${left}%;width:${width}%`, title: `${clock(m.start)} ${label}` }));
+  };
+  d.highlights.forEach(h => add(h, "highlight", h.reason));
+  state.matches.forEach(m => add(m, "match", plain(m.text)));
+  bar.append(el("div", { class: "head", id: "playhead", style: "left:0" }));
+  bar.onclick = e => {
+    const r = bar.getBoundingClientRect();
+    seek(((e.clientX - r.left) / r.width) * (video.duration || dur));
+  };
+}
+function renderFilmstrip(d) {
+  $("#filmstrip").replaceChildren(...d.frames.map(f =>
+    el("button", { "data-t": f.t, title: `Jump to ${clock(f.t)}`, onclick: () => seek(f.t) },
+      el("img", { src: f.url, alt: "", loading: "lazy" }), el("span", {}, clock(f.t)))));
+}
+function card(title, ...children) { return el("section", { class: "card" }, el("h3", {}, title), ...children); }
+function dl(pairs) {
+  return el("dl", { class: "grid" }, ...pairs.filter(([, v]) => v !== null && v !== undefined && v !== "")
+    .flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+}
+function aboutCard(d, desc) {
+  const tags = el("div", { class: "tags" }, ...(desc.tags || []).map(t =>
+    el("button", { class: "tag", title: "Search for this", onclick: () => setQuery(t) }, t)));
+  return card("About this clip",
+    d.summary ? el("p", { class: "lead" }, d.summary) : el("p", { class: "note" }, "Not described yet."),
+    d.description ? el("p", {}, d.description) : null,
+    dl([["Activity", d.activity], ["Setting", d.setting], ["Location guess", d.location_guess], ["People", d.people],
+        ["Quality", d.quality ? el("span", {}, qualityChip(d.quality), " ", d.quality_notes || "") : null],
+        ["Tags", (desc.tags || []).length ? tags : null]]));
+}
+function momentsCard(d) {
+  const list = el("div", { id: "moments" });
+  const filters = [["all", "All"], ["scene", "Scenes"], ["speech", "Speech"], ["highlight", "Highlights"]];
+  if (state.matches.length) filters.push(["match", "Search matches"]);
+  if (state.filter === "match" && !state.matches.length) state.filter = "all";
+  const bar = el("div", { class: "bar" }, ...filters.map(([key, label]) =>
+    el("button", { class: "seg-btn", "aria-pressed": String(state.filter === key),
+      onclick: () => { state.filter = key; $("#cards").replaceChild(momentsCard(d), $("#moments").closest("section")); } }, label)));
+  const shown = d.moments.filter(m => state.filter === "all" || (state.filter === "match" ? isMatch(m) : m.kind === state.filter));
+  for (const m of shown) {
+    const match = state.matches.find(x => x.kind === m.kind && x.start === m.start && x.end === m.end);
+    list.append(el("div", { class: "row" + (match ? " match" : ""), "data-start": m.start, "data-end": m.end,
+      title: "Play from here", onclick: () => seek(m.start) },
+      el("time", {}, clock(m.start)), el("span", { class: `kind ${m.kind}` }, KIND[m.kind]),
+      el("span", {}, match ? marked(match.text) : m.text)));
+  }
+  if (!shown.length) list.append(el("p", { class: "note" }, "Nothing here."));
+  return card("Moments — click to play from there", bar, list);
+}
+function highlightsCard(d) {
+  if (!d.highlights.length) return card("Highlights", el("p", { class: "note" }, "None picked out for this clip."));
+  return card("Highlights (best first)", ...d.highlights.map(h =>
+    el("div", { class: "row", "data-start": h.start, "data-end": h.end, onclick: () => seek(h.start) },
+      el("time", {}, clock(h.start)), el("span", { class: "kind highlight" }, `to ${clock(h.end)}`),
+      el("span", {}, h.reason, el("span", { class: "score" }, `score ${h.score}/5`)))));
+}
+function techCard(d, s) {
+  const p = s.probe || {};
+  const reveal = el("button", { class: "linkbtn", onclick: () => fetch("/api/reveal", {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Footage": "1" }, body: JSON.stringify({ clip: d.clip }) }) },
+    "Show in Explorer");
+  return card("Video and files", dl([
+    ["Recorded", when(d.shot_at)],
+    ["Length", `${clock(d.duration)} (${d.duration} s)`],
+    ["Resolution", p.width ? `${p.width} × ${p.height} at ${p.fps} fps` : null],
+    ["Codec", p.codec ? `${p.codec.toUpperCase()}, ${p.pix_fmt}, ${p.bit_depth}-bit` : null],
+    ["Colour", p.color_transfer ? `${p.color_transfer} / ${p.color_primaries}${p.bit_depth >= 10 ? " (10-bit: maybe D-Log M)" : " (normal colour)"}` : null],
+    ["Original", d.original ? el("span", {}, el("span", { class: "path" }, d.original), reveal) : "Not on this computer (deleted to free space)"],
+    ["Preview", d.preview ? el("span", { class: "path" }, d.preview) : null],
+    ["Backup", el("span", { class: "path" }, d.cloud_path)],
+    ["Clip ID", el("span", { class: "path" }, d.clip)],
+    ["Sidecar", el("span", { class: "path" }, d.sidecar_path)],
+  ]));
+}
+function aiCard(d, s) {
+  const rows = [];
+  for (const [model, x] of Object.entries(s.descriptions || {}))
+    rows.push([`Description`, `${model}${x.model && x.model !== model ? ` (answered by ${x.model})` : ""}, effort ${x.effort}, ${x.described_at}, ${x.usage?.input_tokens ?? "?"} in / ${x.usage?.output_tokens ?? "?"} out tokens, $${x.cost_usd}`]);
+  if (s.scenes) rows.push(["Scene captions", `${s.scenes.model}, ${s.scenes.items.length} scenes, ${s.scenes.described_at}, $${s.scenes.cost_usd}`]);
+  const t = s.transcript || {};
+  rows.push(["Transcript", t.segments?.length ? `${t.segments.length} segments, ${t.language}, by Whisper ${t.model}` : "No speech detected"]);
+  rows.push(["Frames", s.frames ? `${s.frames.items.length}, one every ${s.frames.interval} s, ${s.frames.size} px` : null]);
+  return card("AI processing", dl(rows));
+}
+function rawCard(s) {
+  return el("section", { class: "card" }, el("details", {}, el("summary", {}, "All the raw data (sidecar JSON)"),
+    el("pre", {}, JSON.stringify(s, null, 2))));
+}
+
+// Keep the playhead, the current moment and the current frame in step with playback.
+video.addEventListener("timeupdate", () => {
+  if (!state.details) return;
+  const t = video.currentTime, dur = video.duration || state.details.duration || 1;
+  const head = $("#playhead");
+  if (head) head.style.left = `${Math.min(100, (t / dur) * 100)}%`;
+  document.querySelectorAll("#moments .row, #cards .row").forEach(r =>
+    r.classList.toggle("now", t >= +r.dataset.start && t < Math.max(+r.dataset.end, +r.dataset.start + 1)));
+  let best = null;
+  document.querySelectorAll("#filmstrip button").forEach(b => { if (+b.dataset.t <= t + 0.01) best = b; });
+  document.querySelectorAll("#filmstrip button.now").forEach(b => b !== best && b.classList.remove("now"));
+  if (best && !best.classList.contains("now")) { best.classList.add("now"); best.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+});
+
+// ---------- controls & URL ----------
+function setQuery(text) { $("#q").value = text; state.q = text; runSearch(); }
+$("#q").addEventListener("input", e => { state.q = e.target.value.trim(); scheduleSearch(); });
+$("#q").addEventListener("keydown", async e => {
+  if (e.key !== "Enter") return;
+  clearTimeout(timer);
+  await runSearch();
+  if (state.hits[0]) openClip(state.hits[0], state.hits[0].seek);  // Enter plays the best match
+});
+$("#day").addEventListener("change", e => { state.day = e.target.value; runSearch(); });
+$("#quality").addEventListener("change", e => { state.quality = e.target.value; runSearch(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== $("#q")) { e.preventDefault(); $("#q").focus(); $("#q").select(); }
+});
+function saveHash() {
+  const p = new URLSearchParams();
+  if (state.q) p.set("q", state.q);
+  if (state.day) p.set("day", state.day);
+  if (state.quality) p.set("quality", state.quality);
+  if (state.clip) p.set("clip", state.clip);
+  history.replaceState(null, "", "#" + p);
+}
+async function start() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  state.q = p.get("q") || ""; state.day = p.get("day") || ""; state.quality = p.get("quality") || "";
+  $("#q").value = state.q; $("#quality").value = state.quality;
+  try {
+    for (const d of await api("/api/days"))
+      $("#day").append(el("option", { value: d.day }, `${d.day === "undated" ? "Undated" : d.day} (${d.clips})`));
+  } catch (e) { /* the search below reports problems */ }
+  $("#day").value = state.day;
+  await runSearch();
+  const clip = p.get("clip");
+  if (clip) {
+    const hit = state.hits.find(h => h.clip === clip) || { clip, moments: [], seek: 0 };
+    openClip(hit, hit.seek);
+  }
+}
+start();
+</script>
+</body>
+</html>

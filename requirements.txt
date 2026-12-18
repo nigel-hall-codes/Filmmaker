@@ -1,0 +1,6 @@
+# Ingest and backup need only the standard library, plus ffmpeg, ExifTool and rclone on PATH.
+# These are for the describe step.
+anthropic==2.3.0
+faster-whisper==1.2.1
+# GPU transcription on Windows: ctranslate2 needs cublas64_12.dll (it ships its own cuDNN).
+nvidia-cublas-cu12==12.9.2.10

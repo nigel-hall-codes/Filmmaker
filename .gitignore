@@ -1,0 +1,13 @@
+# Secrets: the Anthropic API key lives here. Never commit it.
+.env
+.venv/
+__pycache__/
+.idea/
+.vscode/
+# Songs for the edits (usually copyrighted, and large)
+music/
+# Your own edit plans and review comments (personal, and they point at your own clips)
+edits/
+# Agent notes about one person's machine and footage
+CLAUDE.md
+LOCAL_NOTES.md
